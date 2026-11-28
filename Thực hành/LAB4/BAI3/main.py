@@ -8,7 +8,42 @@ from smo import LinearSVM
 from tfidf import TfidfVectorizer
 
 
-DEFAULT_CSV = Path(__file__).resolve().parent / "data" / "books_to_scrape.csv"
+DEFAULT_CSV = Path(r"D:\UIT\DS102\Thực hành\LAB4\data\books_to_scrape.csv")
+
+
+def compute_classification_metrics(
+    y_true: np.ndarray, y_pred: np.ndarray, category_labels: dict[str, int]
+) -> dict[str, dict[str, float]]:
+    metrics: dict[str, dict[str, float]] = {}
+    for category, label in category_labels.items():
+        tp = int(np.count_nonzero((y_true == label) & (y_pred == label)))
+        fp = int(np.count_nonzero((y_true != label) & (y_pred == label)))
+        fn = int(np.count_nonzero((y_true == label) & (y_pred != label)))
+        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+        metrics[category] = {
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+        }
+
+    num_classes = len(category_labels)
+    metrics["Macro Avg"] = {
+        "precision": sum(metrics[c]["precision"] for c in category_labels) / num_classes,
+        "recall": sum(metrics[c]["recall"] for c in category_labels) / num_classes,
+        "f1": sum(metrics[c]["f1"] for c in category_labels) / num_classes,
+    }
+    return metrics
+
+
+def print_metrics(metrics: dict[str, dict[str, float]]) -> None:
+    print(f"\n{'Lớp':<14} {'Precision':>12} {'Recall':>12} {'F1-score':>12}")
+    print("-" * 52)
+    for name, scores in metrics.items():
+        print(
+            f"{name:<14} {scores['precision']:>12.4f} {scores['recall']:>12.4f} {scores['f1']:>12.4f}"
+        )
 
 
 def main():
@@ -49,6 +84,9 @@ def main():
             for value in CATEGORY_LABELS.values()
         ]
         print(f"{category:<14} {counts[0]:>20} {counts[1]:>18}")
+
+    metrics = compute_classification_metrics(test_labels, predicted, CATEGORY_LABELS)
+    print_metrics(metrics)
 
     if args.title or args.description:
         features = vectorizer.transform([f"{args.title} {args.description}"])
